@@ -199,18 +199,169 @@ Panel {
           Repeater {
             model: root.layout ? root.layout.options : []
 
-            delegate: Loader {
-              id: optLoader
+            delegate: Column {
+              id: optRow
               required property var modelData
-              required property int index
+              readonly property var opt: modelData
+              readonly property var svc: root.service
+              readonly property string layoutId: root.layout ? root.layout.id : ""
               width: parent.width
-              property var opt: modelData
-              sourceComponent: {
-                var t = modelData.type
-                if (t === "bool") return boolComp
-                if (t === "enum") return enumComp
-                if (t === "float" || t === "int") return numberComp
-                return stringComp
+              spacing: Style.space(4)
+
+              // bool
+              Toggle {
+                visible: optRow.opt.type === "bool"
+                width: parent.width
+                label: optRow.opt.label
+                description: optRow.opt.description
+                checked: optRow.svc ? optRow.svc.optionValue(optRow.layoutId, optRow.opt) === true : false
+                foreground: root.contentForeground
+                accent: Color.accent
+                fontFamily: root.contentFontFamily
+                onClicked: optRow.svc.setOption(optRow.layoutId, optRow.opt, !checked)
+              }
+
+              // enum
+              Row {
+                visible: optRow.opt.type === "enum"
+                width: parent.width
+                spacing: Style.space(8)
+
+                Column {
+                  width: parent.width - enumDropdown.width - parent.spacing
+                  anchors.verticalCenter: parent.verticalCenter
+                  spacing: Style.space(2)
+
+                  Text {
+                    width: parent.width
+                    text: optRow.opt.label
+                    color: root.contentForeground
+                    font.family: root.contentFontFamily
+                    font.pixelSize: Style.font.subtitle
+                    font.bold: true
+                    elide: Text.ElideRight
+                  }
+
+                  Text {
+                    width: parent.width
+                    text: optRow.opt.description
+                    color: root.dim
+                    font.family: root.contentFontFamily
+                    font.pixelSize: Style.font.caption
+                    wrapMode: Text.WordWrap
+                  }
+                }
+
+                Dropdown {
+                  id: enumDropdown
+                  anchors.verticalCenter: parent.verticalCenter
+                  showLabel: false
+                  width: Style.space(150)
+                  value: String(optRow.svc ? optRow.svc.optionValue(optRow.layoutId, optRow.opt) : "")
+                  options: optRow.opt.choices
+                  foreground: root.contentForeground
+                  accent: Color.accent
+                  fontFamily: root.contentFontFamily
+                  onChanged: function(value) {
+                    optRow.svc.setOption(optRow.layoutId, optRow.opt,
+                      optRow.opt.numerical ? Number(value) : value)
+                  }
+                }
+              }
+
+              // float / int
+              Column {
+                visible: optRow.opt.type === "float" || optRow.opt.type === "int"
+                width: parent.width
+                spacing: Style.space(4)
+                readonly property bool isInt: optRow.opt.type === "int"
+
+                Row {
+                  width: parent.width
+                  spacing: Style.space(8)
+
+                  Text {
+                    width: parent.width - numberValue.width - parent.spacing
+                    text: optRow.opt.label
+                    color: root.contentForeground
+                    font.family: root.contentFontFamily
+                    font.pixelSize: Style.font.subtitle
+                    font.bold: true
+                    elide: Text.ElideRight
+                  }
+
+                  Text {
+                    id: numberValue
+                    text: {
+                      var v = Number(optRow.svc ? optRow.svc.optionValue(optRow.layoutId, optRow.opt) : 0)
+                      return parent.parent.isInt ? String(Math.round(v)) : v.toFixed(2)
+                    }
+                    color: Color.accent
+                    font.family: root.contentFontFamily
+                    font.pixelSize: Style.font.body
+                    font.bold: true
+                  }
+                }
+
+                Text {
+                  width: parent.width
+                  text: optRow.opt.description
+                  color: root.dim
+                  font.family: root.contentFontFamily
+                  font.pixelSize: Style.font.caption
+                  wrapMode: Text.WordWrap
+                }
+
+                PanelSlider {
+                  width: parent.width
+                  bar: root.bar
+                  value: Number(optRow.svc ? optRow.svc.optionValue(optRow.layoutId, optRow.opt) : 0)
+                  minimum: optRow.opt.min
+                  maximum: optRow.opt.max
+                  step: optRow.opt.step
+                  integer: parent.isInt
+                  onReleased: function(value) {
+                    optRow.svc.setOption(optRow.layoutId, optRow.opt,
+                      parent.isInt ? Math.round(value) : Math.round(value * 1000) / 1000)
+                  }
+                }
+              }
+
+              // string
+              Column {
+                visible: optRow.opt.type === "string"
+                width: parent.width
+                spacing: Style.space(4)
+
+                Text {
+                  width: parent.width
+                  text: optRow.opt.label
+                  color: root.contentForeground
+                  font.family: root.contentFontFamily
+                  font.pixelSize: Style.font.subtitle
+                  font.bold: true
+                  elide: Text.ElideRight
+                }
+
+                Text {
+                  width: parent.width
+                  text: optRow.opt.description
+                  color: root.dim
+                  font.family: root.contentFontFamily
+                  font.pixelSize: Style.font.caption
+                  wrapMode: Text.WordWrap
+                }
+
+                TextField {
+                  width: parent.width
+                  text: String(optRow.svc ? optRow.svc.optionValue(optRow.layoutId, optRow.opt) : "")
+                  foreground: root.contentForeground
+                  accent: Color.accent
+                  onEditingFinished: {
+                    if (optRow.svc && text !== String(optRow.svc.optionValue(optRow.layoutId, optRow.opt)))
+                      optRow.svc.setOption(optRow.layoutId, optRow.opt, text)
+                  }
+                }
               }
             }
           }
@@ -228,170 +379,6 @@ Panel {
             font.pixelSize: Style.font.caption
             wrapMode: Text.WordWrap
           }
-        }
-      }
-    }
-  }
-
-  Component {
-    id: boolComp
-
-    Toggle {
-      width: optLoader.width
-      label: optLoader.opt.label
-      description: optLoader.opt.description
-      checked: root.service ? root.service.optionValue(root.layout.id, optLoader.opt) === true : false
-      foreground: root.contentForeground
-      accent: Color.accent
-      fontFamily: root.contentFontFamily
-      onClicked: root.service.setOption(root.layout.id, optLoader.opt, !checked)
-    }
-  }
-
-  Component {
-    id: enumComp
-
-    Row {
-      width: optLoader.width
-      spacing: Style.space(8)
-
-      Column {
-        width: parent.width - dropdown.width - parent.spacing
-        anchors.verticalCenter: parent.verticalCenter
-        spacing: Style.space(2)
-
-        Text {
-          width: parent.width
-          text: optLoader.opt.label
-          color: root.contentForeground
-          font.family: root.contentFontFamily
-          font.pixelSize: Style.font.subtitle
-          font.bold: true
-          elide: Text.ElideRight
-        }
-
-        Text {
-          width: parent.width
-          text: optLoader.opt.description
-          color: root.dim
-          font.family: root.contentFontFamily
-          font.pixelSize: Style.font.caption
-          wrapMode: Text.WordWrap
-        }
-      }
-
-      Dropdown {
-        id: dropdown
-        anchors.verticalCenter: parent.verticalCenter
-        showLabel: false
-        width: Style.space(150)
-        value: String(root.service ? root.service.optionValue(root.layout.id, optLoader.opt) : "")
-        options: optLoader.opt.choices
-        foreground: root.contentForeground
-        accent: Color.accent
-        fontFamily: root.contentFontFamily
-        onChanged: function(value) {
-          root.service.setOption(root.layout.id, optLoader.opt,
-            optLoader.opt.numerical ? Number(value) : value)
-        }
-      }
-    }
-  }
-
-  Component {
-    id: numberComp
-
-    Column {
-      readonly property bool isInt: optLoader.opt.type === "int"
-      width: optLoader.width
-      spacing: Style.space(4)
-
-      Row {
-        width: parent.width
-        spacing: Style.space(8)
-
-        Text {
-          width: parent.width - valueLabel.width - parent.spacing
-          text: optLoader.opt.label
-          color: root.contentForeground
-          font.family: root.contentFontFamily
-          font.pixelSize: Style.font.subtitle
-          font.bold: true
-          elide: Text.ElideRight
-        }
-
-        Text {
-          id: valueLabel
-          text: {
-            var v = Number(root.service ? root.service.optionValue(root.layout.id, optLoader.opt) : 0)
-            return parent.parent.isInt ? String(Math.round(v)) : v.toFixed(2)
-          }
-          color: Color.accent
-          font.family: root.contentFontFamily
-          font.pixelSize: Style.font.body
-          font.bold: true
-        }
-      }
-
-      Text {
-        width: parent.width
-        text: optLoader.opt.description
-        color: root.dim
-        font.family: root.contentFontFamily
-        font.pixelSize: Style.font.caption
-        wrapMode: Text.WordWrap
-      }
-
-      PanelSlider {
-        width: parent.width
-        bar: root.bar
-        value: Number(root.service ? root.service.optionValue(root.layout.id, optLoader.opt) : 0)
-        minimum: optLoader.opt.min
-        maximum: optLoader.opt.max
-        step: optLoader.opt.step
-        integer: parent.isInt
-        onReleased: function(value) {
-          root.service.setOption(root.layout.id, optLoader.opt,
-            parent.isInt ? Math.round(value) : Math.round(value * 1000) / 1000)
-        }
-      }
-    }
-  }
-
-  Component {
-    id: stringComp
-
-    Column {
-      width: optLoader.width
-      spacing: Style.space(4)
-
-      Text {
-        width: parent.width
-        text: optLoader.opt.label
-        color: root.contentForeground
-        font.family: root.contentFontFamily
-        font.pixelSize: Style.font.subtitle
-        font.bold: true
-        elide: Text.ElideRight
-      }
-
-      Text {
-        width: parent.width
-        text: optLoader.opt.description
-        color: root.dim
-        font.family: root.contentFontFamily
-        font.pixelSize: Style.font.caption
-        wrapMode: Text.WordWrap
-      }
-
-      TextField {
-        width: parent.width
-        text: String(root.service ? root.service.optionValue(root.layout.id, optLoader.opt) : "")
-        foreground: root.contentForeground
-        accent: Color.accent
-        onEditingFinished: {
-          if (root.service && text !== String(root.service.optionValue(root.layout.id, optLoader.opt)))
-            root.service.setOption(root.layout.id, optLoader.opt, text)
         }
       }
     }
