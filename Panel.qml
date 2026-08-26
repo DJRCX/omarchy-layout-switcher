@@ -275,13 +275,16 @@ Panel {
                 width: parent.width
                 spacing: Style.space(4)
                 readonly property bool isInt: optRow.opt.type === "int"
+                readonly property bool atDefault: optRow.svc
+                  ? Number(optRow.svc.optionValue(optRow.layoutId, optRow.opt)) === Number(optRow.opt.default)
+                  : true
 
                 Row {
                   width: parent.width
                   spacing: Style.space(8)
 
                   Text {
-                    width: parent.width - numberValue.width - parent.spacing
+                    width: parent.width - numberValue.width - numberReset.width - 2 * parent.spacing
                     text: optRow.opt.label
                     color: root.contentForeground
                     font.family: root.contentFontFamily
@@ -300,6 +303,23 @@ Panel {
                     font.family: root.contentFontFamily
                     font.pixelSize: Style.font.body
                     font.bold: true
+                  }
+
+                  Text {
+                    id: numberReset
+                    text: "↺"
+                    color: parent.parent.atDefault ? Qt.darker(root.contentForeground, 2.2) : Color.accent
+                    font.family: root.contentFontFamily
+                    font.pixelSize: Style.font.body
+                    font.bold: true
+
+                    MouseArea {
+                      anchors.fill: parent
+                      anchors.margins: -6
+                      hoverEnabled: true
+                      cursorShape: Qt.PointingHandCursor
+                      onClicked: optRow.svc.setOption(optRow.layoutId, optRow.opt, optRow.opt.default)
+                    }
                   }
                 }
 
