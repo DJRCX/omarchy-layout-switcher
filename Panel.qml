@@ -316,9 +316,9 @@ Panel {
                   width: parent.width
                   bar: root.bar
                   value: Number(optRow.svc ? optRow.svc.optionValue(optRow.layoutId, optRow.opt) : 0)
-                  minimum: optRow.opt.min
-                  maximum: optRow.opt.max
-                  step: optRow.opt.step
+                  minimum: optRow.opt.min !== undefined ? optRow.opt.min : 0
+                  maximum: optRow.opt.max !== undefined ? optRow.opt.max : 1
+                  step: optRow.opt.step !== undefined ? optRow.opt.step : 0.05
                   integer: parent.isInt
                   onReleased: function(value) {
                     optRow.svc.setOption(optRow.layoutId, optRow.opt,
