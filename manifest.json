@@ -1,0 +1,29 @@
+{
+  "schemaVersion": 1,
+  "id": "io.github.djrcx.layout-switcher",
+  "name": "Layout Switcher",
+  "version": "1.0.0",
+  "author": "djrcx",
+  "license": "MIT",
+  "description": "Switch the Hyprland tiling layout of the active workspace (dwindle/master/scrolling) from the bar and tweak every layout option Hyprland exposes.",
+  "kinds": [
+    "bar-widget"
+  ],
+  "entryPoints": {
+    "barWidget": "BarWidget.qml"
+  },
+  "barWidget": {
+    "displayName": "Layout Switcher",
+    "description": "Per-workspace tiling layout picker with dwindle/master/scrolling options",
+    "category": "Compositor",
+    "aliases": [
+      "layout-switcher",
+      "tiling-layout",
+      "dwindle",
+      "master",
+      "scrolling"
+    ],
+    "allowMultiple": false,
+    "defaultSection": "right"
+  }
+}
