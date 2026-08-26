@@ -17,6 +17,7 @@ Item {
   property bool writing: false
   property var evalQueue: []
   property var pendingMkdirCb: null
+  property var pendingEvalCommand: null
 
   readonly property string home: Quickshell.env("HOME")
   readonly property string stateHome: {
@@ -24,8 +25,7 @@ Item {
     return value && String(value).length ? String(value) : (home + "/.local/state")
   }
   readonly property string configPath: home + "/.config/omarchy/layout-switcher.json"
-  readonly property string togglesDir: stateHome + "/omarchy/toggles/hypr"
-  readonly property string togglesPath: togglesDir + "/layout-switcher.lua"
+  readonly property string guiConfigPath: home + "/.config/hypr/hyprland-gui.lua"
   readonly property string layoutsDir: stateHome + "/omarchy/workspace-layouts"
 
   // Effective value shown in the panel: Hyprland's live value when we could
@@ -51,8 +51,8 @@ Item {
     root.writing = true
     configFile.setText(Model.stringifyConfig(next))
 
-    writeToggles()
-    enqueueEval(Model.optionEvalCommand(layoutId, opt, value))
+    pendingEvalCommand = Model.optionEvalCommand(layoutId, opt, value)
+    writeGuiConfig()
   }
 
   function setWorkspaceLayout(layoutId) {
@@ -67,10 +67,8 @@ Item {
     notify("Workspace " + ws + " layout set to " + layoutId)
   }
 
-  function writeToggles() {
-    ensureDirs(function() {
-      togglesFile.setText(Model.togglesLua(root.options))
-    })
+  function writeGuiConfig() {
+    guiConfigFile.reload()
   }
 
   function ensureDirs(cb) {
@@ -137,11 +135,21 @@ Item {
   }
 
   FileView {
-    id: togglesFile
-    path: root.togglesPath
+    id: guiConfigFile
+    path: root.guiConfigPath
     watchChanges: false
-    atomicWrites: true
+    atomicWrites: false
     printErrors: false
+    onLoaded: {
+      var updated = Model.updateHyprlandGui(text(), root.options)
+      if (updated !== text()) {
+        guiConfigFile.setText(updated)
+      }
+      if (root.pendingEvalCommand) {
+        root.enqueueEval(root.pendingEvalCommand)
+        root.pendingEvalCommand = null
+      }
+    }
   }
 
   FileView {
@@ -154,7 +162,7 @@ Item {
 
   Process {
     id: mkdirProcess
-    command: ["mkdir", "-p", root.togglesDir, root.layoutsDir]
+    command: ["mkdir", "-p", root.layoutsDir]
     onExited: {
       if (root.pendingMkdirCb) {
         var cb = root.pendingMkdirCb
