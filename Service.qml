@@ -18,6 +18,7 @@ Item {
   property var evalQueue: []
   property var pendingMkdirCb: null
   property var pendingEvalCommand: null
+  property bool hyprlandGuiCleanupDone: false
 
   readonly property string home: Quickshell.env("HOME")
   readonly property string stateHome: {
@@ -25,8 +26,10 @@ Item {
     return value && String(value).length ? String(value) : (home + "/.local/state")
   }
   readonly property string configPath: home + "/.config/omarchy/layout-switcher.json"
-  readonly property string guiConfigPath: home + "/.config/hypr/hyprland-gui.lua"
+  readonly property string togglesDir: stateHome + "/omarchy/toggles/hypr"
+  readonly property string togglesPath: togglesDir + "/layout-switcher.lua"
   readonly property string layoutsDir: stateHome + "/omarchy/workspace-layouts"
+  readonly property string hyprlandGuiPath: home + "/.config/hypr/hyprland-gui.lua"
 
   // Effective value shown in the panel: Hyprland's live value when we could
   // read it, otherwise what the user saved, otherwise the wiki default.
@@ -52,7 +55,7 @@ Item {
     configFile.setText(Model.stringifyConfig(next))
 
     pendingEvalCommand = Model.optionEvalCommand(layoutId, opt, value)
-    writeGuiConfig()
+    writeToggles()
   }
 
   function setWorkspaceLayout(layoutId) {
@@ -67,8 +70,16 @@ Item {
     notify("Workspace " + ws + " layout set to " + layoutId)
   }
 
-  function writeGuiConfig() {
-    guiConfigFile.reload()
+  function writeToggles() {
+    ensureDirs(function() {
+      togglesFile.setText(Model.togglesLua(root.options))
+    })
+  }
+
+  // Explicit opt-in: atomically clean layout sections from hyprland-gui.lua
+  // Preserves ALL unrelated bytes. Fails closed on unexpected file shape.
+  function cleanupHyprlandGui() {
+    hyprlandGuiCleanupFile.reload()
   }
 
   function ensureDirs(cb) {
@@ -135,20 +146,43 @@ Item {
   }
 
   FileView {
-    id: guiConfigFile
-    path: root.guiConfigPath
+    id: togglesFile
+    path: root.togglesPath
     watchChanges: false
-    atomicWrites: false
+    atomicWrites: true
     printErrors: false
     onLoaded: {
-      var updated = Model.updateHyprlandGui(text(), root.options)
-      if (updated !== text()) {
-        guiConfigFile.setText(updated)
-      }
       if (root.pendingEvalCommand) {
         root.enqueueEval(root.pendingEvalCommand)
         root.pendingEvalCommand = null
       }
+    }
+  }
+
+  // Atomic, bounded cleanup of hyprland-gui.lua — ONLY runs on explicit user action
+  // Reads file, strips ONLY layout sections (dwindle/master/scrolling) from the
+  // MAIN hl.config({...}) block, preserves EVERYTHING else. Fails closed if the
+  // file doesn't have the expected structure.
+  FileView {
+    id: hyprlandGuiCleanupFile
+    path: root.hyprlandGuiPath
+    watchChanges: false
+    atomicWrites: true
+    printErrors: false
+    onLoaded: {
+      var cleaned = Model.cleanupHyprlandGui(text())
+      if (cleaned !== null && cleaned !== text()) {
+        hyprlandGuiCleanupFile.setText(cleaned)
+        root.hyprlandGuiCleanupDone = true
+        notify("Hyprland GUI config cleaned — layout settings now managed by plugin")
+      } else if (cleaned === null) {
+        notify("Could not clean hyprland-gui.lua: unexpected structure")
+      } else {
+        notify("hyprland-gui.lua already clean")
+      }
+    }
+    onSaveFailed: {
+      notify("Failed to write hyprland-gui.lua cleanup")
     }
   }
 
@@ -162,7 +196,7 @@ Item {
 
   Process {
     id: mkdirProcess
-    command: ["mkdir", "-p", root.layoutsDir]
+    command: ["mkdir", "-p", root.togglesDir, root.layoutsDir]
     onExited: {
       if (root.pendingMkdirCb) {
         var cb = root.pendingMkdirCb

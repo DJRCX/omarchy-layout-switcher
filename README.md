@@ -17,14 +17,16 @@ popup panel — like a lightweight HyprMod living in your bar.
   | Dwindle | Master | Scrolling |
   |---|---|---|
   | preserve_split | orientation | column_width |
-  | force_split | master_factor | explicit_column_widths |
+  | force_split | mfact | explicit_column_widths |
   | smart_split | new_status | direction |
   | split_width_multiplier | new_on_top | fullscreen_on_one_column |
-  | permanent_direction_override | new_placement | focus_fit_method |
+  | permanent_direction_override | new_on_active | focus_fit_method |
   | use_active_for_splits | smart_resizing | follow_focus |
   | smart_resizing | special_scale_factor | follow_min_visible |
   | special_scale_factor | allow_small_split | wrap_focus |
-  | | | wrap_swapcol |
+  | | drop_at_cursor | wrap_swapcol |
+  | | always_keep_position | |
+  | | focus_master_on_close | |
 
 - Changes apply to Hyprland **instantly** and **persist across reloads**.
 
@@ -73,10 +75,25 @@ refused. The plugin therefore speaks Lua:
   `~/.local/state/omarchy/workspace-layouts/N.lua`, which is the exact
   mechanism Omarchy's own layout toggle uses, so per-workspace choices survive
   restarts.
-- **Layout options** — `hyprctl eval 'hl.config({ dwindle = { ... } })'`, and
-  the full option set written to
+- **Layout options** — `hyprctl eval 'hl.config({ dwindle = { ... } })'` for
+  immediate effect, and the full option set written to
   `~/.local/state/omarchy/toggles/hypr/layout-switcher.lua`, which Omarchy's
   toggle directory loads on every Hyprland (re)load.
+
+### Note on `hyprland-gui.lua` (HyprMod)
+
+Omarchy's `hyprland.lua` loads HyprMod's generated `hyprland-gui.lua` **after**
+the toggles directory. If you have used HyprMod to configure layout options
+(e.g. `scrolling.focus_fit_method = 0`), those hardcoded values will override
+the plugin's toggles on every `hyprctl reload` or restart.
+
+**Fix (explicit opt-in):** Open the panel → click **"Take ownership of layout settings"** (or run the cleanup action). This atomically removes only the `dwindle`, `master`, and `scrolling` sections from the main `hl.config({...})` block in `~/.config/hypr/hyprland-gui.lua`, preserving **all** other settings (decoration, general, misc, environment, comments, etc.). The operation is:
+- **Bounded** — touches only the three layout keys inside the first `hl.config({...})` call
+- **Atomic** — uses `FileView` with `atomicWrites: true`
+- **Idempotent** — running multiple times produces identical output
+- **Fail-closed** — returns `null` (no write) if the file lacks the expected structure
+
+After cleanup, the plugin's toggles file becomes the sole source of truth for layout options and survives reloads.
 
 ## Files written
 
@@ -86,7 +103,7 @@ refused. The plugin therefore speaks Lua:
 | `~/.local/state/omarchy/toggles/hypr/layout-switcher.lua` | Generated `hl.config` calls, loaded by Omarchy's toggles directory |
 | `~/.local/state/omarchy/workspace-layouts/<id>.lua` | Per-workspace layout rules (shared with Omarchy's built-in toggle) |
 
-The widget never edits `~/.config/hypr/*` itself.
+**Optional (explicit opt-in):** `~/.config/hypr/hyprland-gui.lua` — layout sections (`dwindle`, `master`, `scrolling`) removed from the main `hl.config({...})` block so toggles take precedence on reload. The widget **only** edits this file when you explicitly trigger the cleanup action; it never writes there automatically.
 
 ## Settings
 
@@ -114,6 +131,9 @@ built-in toggle):
 rm -f ~/.config/omarchy/layout-switcher.json \
       ~/.local/state/omarchy/toggles/hypr/layout-switcher.lua
 ```
+
+If you ran the "Take ownership of layout settings" cleanup, you may also want
+to restore `hyprland-gui.lua` from a backup or re-run HyprMod to regenerate it.
 
 ## License
 
