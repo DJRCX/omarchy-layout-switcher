@@ -19,6 +19,12 @@ Item {
   property var pendingMkdirCb: null
   property var pendingEvalCommand: null
   property bool hyprlandGuiCleanupDone: false
+  // One-shot regeneration of a toggles file that still holds options Hyprland
+  // has deprecated. Waits for both files so saved values are never replaced
+  // by defaults.
+  property bool configReady: false
+  property bool togglesReady: false
+  property bool deprecatedChecked: false
 
   readonly property string home: Quickshell.env("HOME")
   readonly property string stateHome: {
@@ -68,6 +74,12 @@ Item {
     })
     enqueueEval(Model.workspaceRuleCommand(ws, layoutId))
     notify("Workspace " + ws + " layout set to " + layoutId)
+  }
+
+  function migrateDeprecatedToggles() {
+    if (root.deprecatedChecked || !root.configReady || !root.togglesReady) return
+    root.deprecatedChecked = true
+    if (Model.hasDeprecatedKeys(togglesFile.text())) root.writeToggles()
   }
 
   function writeToggles() {
@@ -139,7 +151,11 @@ Item {
     watchChanges: true
     atomicWrites: true
     printErrors: false
-    onLoaded: if (!root.writing) root.options = Model.parseConfig(text())
+    onLoaded: {
+      if (!root.writing) root.options = Model.parseConfig(text())
+      root.configReady = true
+      root.migrateDeprecatedToggles()
+    }
     onLoadFailed: root.options = Model.parseConfig("")
     onFileChanged: reload()
     onSaved: root.writing = false
@@ -156,6 +172,8 @@ Item {
         root.enqueueEval(root.pendingEvalCommand)
         root.pendingEvalCommand = null
       }
+      root.togglesReady = true
+      root.migrateDeprecatedToggles()
     }
   }
 
