@@ -22,11 +22,13 @@ popup panel — like a lightweight HyprMod living in your bar.
   | split_width_multiplier | new_on_top | fullscreen_on_one_column |
   | permanent_direction_override | new_on_active | focus_fit_method |
   | use_active_for_splits | smart_resizing | follow_focus |
-  | smart_resizing | special_scale_factor | follow_min_visible |
-  | special_scale_factor | allow_small_split | wrap_focus |
-  | | drop_at_cursor | wrap_swapcol |
-  | | always_keep_position | |
+  | smart_resizing | allow_small_split | follow_min_visible |
+  | | drop_at_cursor | wrap_focus |
+  | | always_keep_position | wrap_swapcol |
   | | focus_master_on_close | |
+
+  `special_scale_factor` is not offered: Hyprland 0.57 deprecated it for
+  `dwindle` and `master` in favour of workspace rules.
 
 - Changes apply to Hyprland **instantly** and **persist across reloads**.
 

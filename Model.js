@@ -25,8 +25,7 @@ var LAYOUTS = [
       { key: "permanent_direction_override", type: "bool", default: false, label: "Permanent direction override", description: "If enabled, makes the preselected direction persist" },
       { key: "use_active_for_splits", type: "bool", default: true, label: "Use active for splits", description: "Whether to prefer the active window or the mouse position for splits" },
       { key: "smart_resizing", type: "bool", default: true, label: "Smart resizing", description: "If enabled, the resizing direction is determined by the mouse's position on the window" },
-      { key: "precise_mouse_move", type: "bool", default: false, label: "Precise mouse move", description: "Moving a tiled window with the mouse drops it more precisely depending on cursor position" },
-      { key: "special_scale_factor", type: "float", default: 1.0, min: 0.0, max: 1.0, step: 0.05, label: "Special workspace scale", description: "Specifies the scale factor of windows on the special workspace" }
+      { key: "precise_mouse_move", type: "bool", default: false, label: "Precise mouse move", description: "Moving a tiled window with the mouse drops it more precisely depending on cursor position" }
     ]
   },
   {
@@ -61,7 +60,6 @@ var LAYOUTS = [
         { value: "bottom", label: "Bottom" }
       ] },
       { key: "smart_resizing", type: "bool", default: true, label: "Smart resizing", description: "If enabled, the resizing direction is determined by the mouse's position on the window" },
-      { key: "special_scale_factor", type: "float", default: 1.0, min: 0.0, max: 1.0, step: 0.05, label: "Special workspace scale", description: "The scale of the special workspace windows" },
       { key: "allow_small_split", type: "bool", default: false, label: "Allow small split", description: "Enable adding additional master windows in a horizontal split style" },
       { key: "drop_at_cursor", type: "bool", default: true, label: "Drop at cursor", description: "Dragging and dropping windows puts them at the cursor position" },
       { key: "always_keep_position", type: "bool", default: false, label: "Always keep position", description: "Keep the master window in its configured position when there are no slave windows" },
@@ -165,6 +163,20 @@ function parseConfig(raw) {
     }
   }
   return merged
+}
+
+// Options this plugin used to write that Hyprland has since deprecated. Their
+// presence in an existing toggles file means it must be regenerated, otherwise
+// Hyprland keeps showing a deprecation notice until the user changes a setting.
+// special_scale_factor: deprecated in Hyprland 0.57 in favour of workspace rules.
+var DEPRECATED_KEYS = ["special_scale_factor"]
+
+function hasDeprecatedKeys(luaText) {
+  var text = String(luaText || "")
+  for (var i = 0; i < DEPRECATED_KEYS.length; i++) {
+    if (new RegExp("\\b" + DEPRECATED_KEYS[i] + "\\s*=").test(text)) return true
+  }
+  return false
 }
 
 function stringifyConfig(options) {
